@@ -1,0 +1,5 @@
+# Carpetas de VS Code 
+.vscode/
+
+# Archivos de configuración de entorno
+.env

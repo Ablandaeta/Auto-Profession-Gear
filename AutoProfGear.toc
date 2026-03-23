@@ -1,0 +1,10 @@
+## Interface: 120001
+## Title: Auto Profession Gear
+## Notes: Cambia automáticamente el equipo de profesión según la expansión.
+## Author: Drie Dev
+## Version: 1.0
+
+## SavedVariablesPerCharacter: AutoProfGear_Loadouts
+
+Core.lua
+UI.lua

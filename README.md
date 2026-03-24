@@ -1,53 +1,54 @@
-# 🟠 AutoProfGear (v1.0)
+# AutoProfGear (v1.0)
 
-**AutoProfGear** es un AddOn ligero para World of Warcraft diseñado para gestionar y equipar automáticamente tu herramientas y accesorios de profesión basándose en la expansión seleccionada en la interfaz de usuario.
+**AutoProfGear** is a lightweight World of Warcraft AddOn designed to automatically manage and equip your profession tools and accessories based on the expansion selected in the profession UI.
 
 ![WoW Version](https://img.shields.io/badge/WoW-11.0.2%20%2F%2012.0-orange)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 ---
 
-## 🚀 Características Principal
+## Features
 
-- **Carga Inteligente (Event-Driven):** Utiliza el sistema moderno `EventRegistry` de Blizzard para detectar cambios de expansión sin sobrecargar el CPU.
-- **Arquitectura MVC:** Código separado en `Core.lua` (Lógica/Datos) y `UI.lua` (Interfaz) siguiendo principios de diseño SOLID.
-- **Sistema de Drag & Drop:** Configura tus loadouts simplemente arrastrando los objetos desde tu mochila a los slots de la interfaz.
-- **Persistencia por Personaje:** Guarda configuraciones independientes para cada uno de tus personajes y sus respectivas profesiones.
+- **Smart Loading (Event-Driven):** Uses Blizzard's modern `EventRegistry` system to detect expansion changes without overloading the CPU.
+- **MVC Architecture:** Code separated into `Core.lua` (Logic/Data) and `UI.lua` (Interface) following SOLID design principles.
+- **Drag & Drop System:** Configure your loadouts simply by dragging items from your bag to the interface slots.
+- **Per-Character Persistence:** Saves independent configurations for each of your characters and their respective professions.
 
-## 🛠️ Arquitectura del Proyecto
+## Project Architecture
 
-El proyecto ha sido refactorizado para mantener una separación clara de responsabilidades:
+The project has been refactored to maintain a clear separation of concerns:
 
-- **`Core.lua`**: Maneja el estado de la aplicación, la base de datos `SavedVariables` y la lógica de equipamiento mediante `C_Item.EquipItemByName`.
-- **`UI.lua`**: Gestiona la creación dinámica de frames, anclajes a la `ProfessionsFrame` oficial y el feedback visual de los iconos.
-- **`AutoProfGear.toc`**: Índice de carga y metadatos del AddOn.
-
----
-
-## 📖 Cómo utilizarlo
-
-1. **Instalación:** Copia la carpeta `AutoProfGear` en tu directorio `_retail_/Interface/AddOns/`.
-2. **Configuración Inicial:** Abre cualquier ventana de profesión (Alquimia, Encantamiento, etc.).
-3. **Selección de Expansión:** Elige una expansión en el menú de filtros (ej: *Midnight*). El título de la interfaz cambiará a "Midnight Loadout".
-4. **Asignación de Equipo:** Arrastra tu herramienta y accesorios a los 3 slots correspondientes (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
-5. **Automatización:** ¡Listo! La próxima vez que cambies entre expansiones o profesiones, el equipo se cambiará solo.
-
-> ⚠️ **Nota:** Por seguridad del juego, el cambio de equipo no se realizará si te encuentras en combate.
+- **`Core.lua`**: Handles application state, `SavedVariables` database, and equipment logic via `C_Item.EquipItemByName`.
+- **`UI.lua`**: Manages dynamic frame creation, anchoring to the official `ProfessionsFrame`, and visual icon feedback.
+- **`AutoProfGear.toc`**: Load index and AddOn metadata.
 
 ---
 
-## 💻 Fragmento de Código (Event Bus)
+## How to Use
 
-Implementación del suscriptor al bus de eventos moderno de la UI de Blizzard:
+1. **Installation:** Copy the `AutoProfGear` folder to your `_retail_/Interface/AddOns/` directory.
+2. **Initial Setup:** Open any profession window (Alchemy, Enchanting, etc.).
+3. **Select Expansion:** Choose an expansion from the filter menu (e.g., *Midnight*). The interface title will change to "Midnight Loadout".
+4. **Equipment Assignment:** Drag your tool and accessories to the 3 corresponding slots (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
+5. **Automation:** Done! Next time you switch between expansions or professions, the equipment will change automatically.
+
+> **Note:** For game safety, equipment switching will not occur if you are in combat.
+
+---
+
+## Code Snippet (Event Bus)
+
+Implementation of the subscriber to the modern Blizzard UI event bus:
 
 ```lua
--- Escuchamos el cambio de filtro de expansión
+-- Listen for expansion filter changes
 EventRegistry:RegisterCallback("Professions.SelectSkillLine", function(owner, profInfo)
-    -- Lógica de actualización de Loadout aquí
+    -- Loadout update logic here
 end)
 ```
-# 🤝 Contribuciones
 
-¡Las contribuciones son bienvenidas! Si encuentras un bug o tienes una idea para una nueva funcionalidad, no dudes en abrir un Issue o enviar un Pull Request.
+## Contributions
 
-Desarrollado con ❤️ para la comunidad goblin de WoW.
+Contributions are welcome! If you find a bug or have an idea for a new feature, feel free to open an Issue or submit a Pull Request.
+
+Developed with love for the WoW goblin community.

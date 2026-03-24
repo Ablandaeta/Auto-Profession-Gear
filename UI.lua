@@ -1,106 +1,84 @@
--- =========================================================================
--- UI.LUA: Interfaz gráfica
--- =========================================================================
 local addonName, addonTable = ...
 
--- Creamos el "namespace" para que el Core pueda hablar con la UI
 addonTable.UI = {}
 
--- Variables globales para nuestros elementos visuales
-local tituloContenedor
-local slotsUI = {} -- Guardaremos los botones aquí para actualizarlos fácilmente
+local titleContainer
+local uiSlots = {}
 
--- ==========================================
--- FÁBRICA DE SLOTS
--- ==========================================
-local function CrearSlot(padre, nombre, slotKey, labelTexto, xOffset)
-    local btn = CreateFrame("Button", nombre, padre, "BackdropTemplate")
+local function CreateSlot(parent, name, slotKey, labelText, xOffset)
+    local btn = CreateFrame("Button", name, parent, "BackdropTemplate")
     btn:SetSize(40, 40)
-    btn:SetPoint("LEFT", padre, "LEFT", xOffset, 0)
+    btn:SetPoint("LEFT", parent, "LEFT", xOffset, 0)
     
     local icon = btn:CreateTexture(nil, "BACKGROUND")
     icon:SetAllPoints()
     icon:SetColorTexture(0.15, 0.15, 0.15, 1) 
-    btn.texturaIcono = icon
+    btn.iconTexture = icon
     
-    -- NUEVO: El texto de placeholder (ej: "[Tool]")
-    local textoPlaceholder = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    textoPlaceholder:SetPoint("CENTER", btn, "CENTER", 0, 0)
-    textoPlaceholder:SetText(labelTexto)
-    btn.textoPlaceholder = textoPlaceholder -- Lo guardamos para poder ocultarlo luego
+    local placeholderText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    placeholderText:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    placeholderText:SetText(labelText)
+    btn.placeholderText = placeholderText
     
-    local function AlRecibirObjeto(self)
+    local function OnReceiveItem(self)
         local infoType, itemID, itemLink = GetCursorInfo()
         if infoType == "item" and itemID then
-            addonTable.Core.GuardarObjetoEnLoadout(slotKey, itemID, itemLink)
+            addonTable.Core.SaveItemToLoadout(slotKey, itemID, itemLink)
             
-            local texturaReal = C_Item.GetItemIconByID(itemID)
-            if texturaReal then
-                self.texturaIcono:SetTexture(texturaReal)
-                self.textoPlaceholder:Hide() -- Ocultamos el texto si hay imagen
+            local realTexture = C_Item.GetItemIconByID(itemID)
+            if realTexture then
+                self.iconTexture:SetTexture(realTexture)
+                self.placeholderText:Hide()
             end
             ClearCursor()
         end
     end
 
-    btn:SetScript("OnReceiveDrag", AlRecibirObjeto)
-    btn:SetScript("OnClick", AlRecibirObjeto)
+    btn:SetScript("OnReceiveDrag", OnReceiveItem)
+    btn:SetScript("OnClick", OnReceiveItem)
     
-    slotsUI[slotKey] = btn
+    uiSlots[slotKey] = btn
     return btn
 end
 
--- ==========================================
--- ACTUALIZAR VISTA (Llamada desde Core.lua)
--- ==========================================
-function addonTable.UI.ActualizarVista(nombreExpansion, loadoutActual)
-    if not tituloContenedor then return end -- Si la UI no existe, no hacemos nada
+function addonTable.UI.UpdateView(expansionName, currentLoadout)
+    if not titleContainer then return end
     
-    -- 1. Actualizamos el título dinámicamente
-    tituloContenedor:SetText(nombreExpansion .. " Loadout")
+    titleContainer:SetText(expansionName .. " Loadout")
     
-    -- 2. Recorremos los slots para poner los iconos guardados o vaciarlos
-    for slotKey, btn in pairs(slotsUI) do
-        if loadoutActual and loadoutActual[slotKey] then
-            -- Si hay un objeto guardado, mostramos su icono
-            local texturaReal = C_Item.GetItemIconByID(loadoutActual[slotKey].id)
-            btn.texturaIcono:SetTexture(texturaReal)
-            btn.textoPlaceholder:Hide()
+    for slotKey, btn in pairs(uiSlots) do
+        if currentLoadout and currentLoadout[slotKey] then
+            local realTexture = C_Item.GetItemIconByID(currentLoadout[slotKey].id)
+            btn.iconTexture:SetTexture(realTexture)
+            btn.placeholderText:Hide()
         else
-            -- Si está vacío, volvemos al gris y mostramos el texto
-            btn.texturaIcono:SetTexture(nil)
-            btn.texturaIcono:SetColorTexture(0.15, 0.15, 0.15, 1)
-            btn.textoPlaceholder:Show()
+            btn.iconTexture:SetTexture(nil)
+            btn.iconTexture:SetColorTexture(0.15, 0.15, 0.15, 1)
+            btn.placeholderText:Show()
         end
     end
 end
 
--- ==========================================
--- DIBUJAR LA INTERFAZ
--- ==========================================
-local function DibujarUI()
-    local contenedor = CreateFrame("Frame", "AutoProfGear_Contenedor", ProfessionsFrame)
-    contenedor:SetSize(140, 40) 
-    contenedor:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 0)
-    contenedor:SetFrameStrata("HIGH")
+local function DrawUI()
+    local container = CreateFrame("Frame", "AutoProfGear_Container", ProfessionsFrame)
+    container:SetSize(140, 40) 
+    container:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 0)
+    container:SetFrameStrata("HIGH")
 
-    -- NUEVO: El título del contenedor
-    tituloContenedor = contenedor:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    -- Lo anclamos justo arriba de los botones
-    tituloContenedor:SetPoint("BOTTOM", contenedor, "TOP", 0, 5) 
-    tituloContenedor:SetText("Esperando expansión...")
+    titleContainer = container:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    titleContainer:SetPoint("BOTTOM", container, "TOP", 0, 5) 
+    titleContainer:SetText("Waiting for expansion...")
 
-    -- Creamos los slots en el orden que pediste: Acc2, Acc1, Tool
-    CrearSlot(contenedor, "APG_Slot_Acc2", "acc2", "[Acc 2]", 0)
-    CrearSlot(contenedor, "APG_Slot_Acc1", "acc1", "[Acc 1]", 50)
-    CrearSlot(contenedor, "APG_Slot_Tool", "tool", "[Tool]", 100)
+    CreateSlot(container, "APG_Slot_Acc2", "acc2", "[Acc 2]", 0)
+    CreateSlot(container, "APG_Slot_Acc1", "acc1", "[Acc 1]", 50)
+    CreateSlot(container, "APG_Slot_Tool", "tool", "[Tool]", 100)
 end
 
-local vigilante = CreateFrame("Frame")
-vigilante:RegisterEvent("ADDON_LOADED")
-vigilante:SetScript("OnEvent", function(self, event, addonCargado)
-    if addonCargado == "Blizzard_Professions" then
-        DibujarUI()
+local watcher = CreateFrame("Frame")
+watcher:RegisterEvent("ADDON_LOADED")
+watcher:SetScript("OnEvent", function(self, event, loadedAddon)
+    if loadedAddon == "Blizzard_Professions" then
+        DrawUI()
         self:UnregisterEvent("ADDON_LOADED")
     end
 end)

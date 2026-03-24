@@ -30,7 +30,8 @@ The project has been refactored to maintain a clear separation of concerns:
 2. **Initial Setup:** Open any profession window (Alchemy, Enchanting, etc.).
 3. **Select Expansion:** Choose an expansion from the filter menu (e.g., *Midnight*). The interface title will change to "Midnight Loadout".
 4. **Equipment Assignment:** Drag your tool and accessories to the 3 corresponding slots (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
-5. **Automation:** Done! Next time you switch between expansions or professions, the equipment will change automatically.
+5. **Item Removal:** Right-click any slot to remove its assigned item.
+6. **Automation:** Done! Next time you switch between expansions or professions, the equipment will change automatically.
 
 > **Note:** For game safety, equipment switching will not occur if you are in combat.
 

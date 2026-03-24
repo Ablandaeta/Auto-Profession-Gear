@@ -36,6 +36,14 @@ local function CreateSlot(parent, name, slotKey, labelText, xOffset)
 
     btn:SetScript("OnReceiveDrag", OnReceiveItem)
     btn:SetScript("OnClick", OnReceiveItem)
+    btn:SetScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            addonTable.Core.RemoveItemFromLoadout(slotKey)
+            self.iconTexture:SetTexture(nil)
+            self.iconTexture:SetColorTexture(0.15, 0.15, 0.15, 1)
+            self.placeholderText:Show()
+        end
+    end)
     
     uiSlots[slotKey] = btn
     return btn

@@ -26,6 +26,15 @@ function addonTable.Core.SaveItemToLoadout(slotKey, itemID, itemName)
     print("|cFF00FFFF[AutoProfGear]|r Saved to " .. slotKey .. ": " .. (itemName or itemID))
 end
 
+function addonTable.Core.RemoveItemFromLoadout(slotKey)
+    if not currentProfessionID then return end
+
+    if AutoProfGear_Loadouts[currentProfessionID] then
+        AutoProfGear_Loadouts[currentProfessionID][slotKey] = nil
+        print("|cFF00FFFF[AutoProfGear]|r Removed from " .. slotKey)
+    end
+end
+
 local function EquipLoadout(profID)
     local loadoutData = AutoProfGear_Loadouts[profID]
     

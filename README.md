@@ -3,7 +3,7 @@
 **AutoProfGear** is a lightweight World of Warcraft AddOn designed to automatically manage and equip your profession tools and accessories based on the expansion selected in the profession UI.
 
 ![WoW Version](https://img.shields.io/badge/WoW-11.0.2%20%2F%2012.0-orange)
-![License](https://img.shields.io/badge/License-MIT-blue)
+[![License](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
 
 ---
 

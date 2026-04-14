@@ -3,6 +3,7 @@
 ## Notes: Cambia automáticamente el equipo de profesión según la expansión.
 ## Author: Drie Dev
 ## Version: 1.0
+## License: GPL-3.0
 
 ## SavedVariablesPerCharacter: AutoProfGear_Loadouts
 

@@ -10,7 +10,7 @@
 ## Features
 
 - **One loadout per expansion:** Selecting an expansion in the profession window equips its tool and accessories.
-- **Gathering broker:** A LibDataBroker feed shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
+- **Gathering broker:** A button for your info bar shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
 - **Manual or automatic:** Switch gathering sets with a click, or let the addon do it when you enter another expansion's zones.
 - **Drag & Drop:** Configure a loadout by dragging items from your bags, or save what you are wearing from the broker menu.
 - **Combat safe:** A switch requested in combat is done as soon as combat ends.
@@ -34,7 +34,7 @@ From then on, selecting that expansion equips its loadout.
 
 ### Gathering sets
 
-The broker needs a display addon (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
+The broker appears in any addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
 
 | Action | Result |
 | --- | --- |
@@ -55,9 +55,7 @@ Supported zones: Dragon Isles, Khaz Algar and Midnight.
 | Command | Result |
 | --- | --- |
 | `/apg` | Opens the menu |
-| `/apg zone` | Equips the set of the zone you are in |
-| `/apg auto`, `/apg manual` | Changes the mode |
-| `/apg settings` | Opens the settings |
+| `/apg zone` | Same as a left-click, for macros |
 
 ---
 
@@ -66,9 +64,8 @@ Supported zones: Dragon Isles, Khaz Algar and Midnight.
 - **`Core.lua`**: Loadout storage, item matching, the equip queue and the profession window events.
 - **`UI.lua`**: The slots above the profession window.
 - **`Gathering.lua`**: Expansions, zone detection, gathering sets and the manual/automatic mode.
-- **`Broker.lua`**: The LibDataBroker feed, its menu, the minimap addon button and the slash command.
+- **`Broker.lua`**: The broker, its menu, the minimap addon button and the slash command.
 - **`Options.lua`**: The settings panel.
-- **`Libs/`**: LibStub, CallbackHandler-1.0 and LibDataBroker-1.1.
 
 ## Contributions
 

@@ -7,274 +7,208 @@ local SLOT_KEYS = { "tool", "acc1", "acc2" }
 local RETRY_DELAY = 0.5
 local MAX_ATTEMPTS = 5
 
--- Inventory slots that can hold profession equipment, keyed by slot ID.
-local PROFESSION_SLOTS = {}
-for _, slotName in ipairs({
-    "Prof0ToolSlot", "Prof0Gear0Slot", "Prof0Gear1Slot",
-    "Prof1ToolSlot", "Prof1Gear0Slot", "Prof1Gear1Slot",
-    "CookingToolSlot", "CookingGear0Slot",
-    "FishingToolSlot", "FishingGear0Slot", "FishingGear1Slot",
-}) do
-    local slotID = C_PaperDollInfo.GetInventorySlotInfo(slotName)
-    if slotID then
-        PROFESSION_SLOTS[slotID] = {
-            name = slotName,
-            isTool = slotName:find("Tool", 1, true) ~= nil,
-        }
-    end
-end
-
--- Expansion skill line and profession currently open in the profession window.
+-- Expansion skill line and profession open in the profession window.
 local currentProfessionID, currentProfession
 
-local initFrame = CreateFrame("Frame")
-initFrame:RegisterEvent("ADDON_LOADED")
-initFrame:SetScript("OnEvent", function(self, event, loadedAddon)
-    if loadedAddon == addonName then
-        if type(AutoProfGear_Loadouts) ~= "table" then
-            AutoProfGear_Loadouts = {}
-        end
-        if type(AutoProfGear_Settings) ~= "table" then
-            AutoProfGear_Settings = {}
-        end
-        self:UnregisterEvent("ADDON_LOADED")
-    end
+EventUtil.ContinueOnAddOnLoaded(addonName, function()
+    AutoProfGear_Loadouts = AutoProfGear_Loadouts or {}
+    AutoProfGear_Settings = AutoProfGear_Settings or {}
 end)
 
 function Core.Print(message)
     print("|cFF00FFFF[AutoProfGear]|r " .. message)
 end
 
-function Core.GetLineInfo(skillLineID)
-    return C_TradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID)
+local function GetLineName(skillLineID)
+    return C_TradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID).professionName
 end
 
 function Core.HasLoadout(skillLineID)
-    local loadout = AutoProfGear_Loadouts[skillLineID]
-    return loadout ~= nil and next(loadout) ~= nil
+    return next(AutoProfGear_Loadouts[skillLineID] or {}) ~= nil
 end
 
--- Returns the enabled tool slots and accessory slots of a profession.
+-- Returns the inventory slots where each item of a loadout can go. A profession has one tool slot,
+-- which has the lowest ID, and up to two accessory slots.
 function Core.GetSlots(profession)
-    local toolSlots, gearSlots = {}, {}
-    for _, slotID in ipairs(C_TradeSkillUI.GetProfessionSlots(profession)) do
-        local slot = PROFESSION_SLOTS[slotID]
-        if slot and C_PaperDollInfo.IsInventorySlotEnabled(slot.name) then
-            table.insert(slot.isTool and toolSlots or gearSlots, slotID)
-        end
-    end
-    table.sort(gearSlots)
-    return toolSlots, gearSlots
+    local slots = C_TradeSkillUI.GetProfessionSlots(profession)
+    table.sort(slots)
+    local accessorySlots = { slots[2], slots[3] }
+    return { tool = { slots[1] }, acc1 = accessorySlots, acc2 = accessorySlots }
 end
 
 --------------------------------------------------------------------------------
--- Finding items
+-- Comparing a loadout with what is worn and in the bags
 --------------------------------------------------------------------------------
 
--- Two crafted items can share an itemID and differ in quality or stats, so items are compared by
--- link. The link also holds the character's level and spec, which change over time: drop them.
-local LINK_LEVEL_AND_SPEC = "^(" .. ("[^:]*:"):rep(8) .. ")[^:]*:[^:]*:"
-
-local function GetFingerprint(itemLink)
-    local payload = itemLink and itemLink:match("item:([^|]+)")
-    return payload and (payload:gsub(LINK_LEVEL_AND_SPEC, "%1::"))
-end
-
--- Finds a saved item. Returns its inventory slot if it is worn, or nil and its position in the bags.
--- An exact match wins; otherwise any copy of the item is accepted, because recrafting or enchanting
--- an item changes its link.
-local function FindItem(item, slots, taken)
-    local fingerprint = GetFingerprint(item.name)
-    local wornSlot
-
+local function FindWornSlot(item, slots, taken)
     for _, slotID in ipairs(slots) do
         if not taken[slotID] and GetInventoryItemID("player", slotID) == item.id then
-            if GetFingerprint(GetInventoryItemLink("player", slotID)) == fingerprint then
-                return slotID
-            end
-            wornSlot = wornSlot or slotID
+            return slotID
         end
     end
-
-    local best, bestLevel
-    for bag = Enum.BagIndex.Backpack, NUM_BAG_SLOTS do
-        for bagSlot = 1, C_Container.GetContainerNumSlots(bag) do
-            local info = C_Container.GetContainerItemInfo(bag, bagSlot)
-            if info and info.itemID == item.id then
-                local found = { bag = bag, bagSlot = bagSlot, isLocked = info.isLocked, isBound = info.isBound }
-                if GetFingerprint(info.hyperlink) == fingerprint then
-                    return nil, found
-                end
-                local level = C_Item.GetDetailedItemLevelInfo(info.hyperlink) or 0
-                if not best or level > bestLevel then
-                    best, bestLevel = found, level
-                end
-            end
-        end
-    end
-
-    if wornSlot then
-        return wornSlot
-    end
-    return nil, best
 end
 
--- Compares a loadout with what is worn. Returns the moves needed to complete it, the items that are
--- neither worn nor in the bags, and the slots that already hold the right item.
-function Core.PlanLoadout(skillLineID, profession)
-    local moves, missing, taken = {}, {}, {}
-    local loadout = AutoProfGear_Loadouts[skillLineID]
-    if not loadout then return moves, missing, taken end
+-- Ignores which copy of an item is worn, so it does not need to look in the bags.
+function Core.IsLoadoutWorn(skillLineID, profession)
+    local slots, taken = Core.GetSlots(profession), {}
+    for slotKey, item in pairs(AutoProfGear_Loadouts[skillLineID]) do
+        local slotID = FindWornSlot(item, slots[slotKey], taken)
+        if not slotID then return false end
+        taken[slotID] = true
+    end
+    return true
+end
 
-    local toolSlots, gearSlots = Core.GetSlots(profession)
-    local usedGearSlots = 0
+local function ScanBags()
+    local bags = {}
+    for bag = Enum.BagIndex.Backpack, NUM_BAG_SLOTS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info then
+                info.bag, info.slot = bag, slot
+                bags[info.itemID] = bags[info.itemID] or {}
+                table.insert(bags[info.itemID], info)
+            end
+        end
+    end
+    return bags
+end
+
+-- Copies of a crafted item share the ID and differ in quality or stats, which are in the link. The
+-- link also has the character's level and spec, which change over time: leave them out.
+local LEVEL_AND_SPEC = "^(" .. ("[^:]*:"):rep(8) .. ")[^:]*:[^:]*:"
+
+local function IsSameCopy(link, otherLink)
+    local data, otherData = (link or ""):match("item:([^|]+)"), otherLink:match("item:([^|]+)")
+    return data ~= nil and data:gsub(LEVEL_AND_SPEC, "%1") == otherData:gsub(LEVEL_AND_SPEC, "%1")
+end
+
+-- Returns the saved copy of an item. If it is gone, returns any other copy, because recrafting or
+-- enchanting an item changes its link.
+local function FindInBags(item, bags)
+    local copies = bags[item.id] or {}
+    for _, info in ipairs(copies) do
+        if IsSameCopy(item.name, info.hyperlink) then return info, true end
+    end
+    return copies[1], false
+end
+
+local function GetUniqueCategory(itemID)
+    return (select(4, C_Item.GetItemUniquenessByID(itemID)))
+end
+
+-- Only one accessory of each unique category (hat, apron...) can be worn, so a new one has to
+-- replace the worn one. Otherwise an empty slot is preferred.
+local function ChooseSlot(itemID, slots, taken)
+    local category, choice = GetUniqueCategory(itemID), nil
+    for _, slotID in ipairs(slots) do
+        if not taken[slotID] then
+            local wornID = GetInventoryItemID("player", slotID)
+            if wornID and category and GetUniqueCategory(wornID) == category then return slotID end
+            if not choice or not wornID then choice = slotID end
+        end
+    end
+    return choice
+end
+
+-- Returns the bag items to equip, each with its targetSlot, and the names of the items not found.
+local function PlanLoadout(loadout, profession, bags)
+    local slots = Core.GetSlots(profession)
+    local moves, missing, taken, found = {}, {}, {}, {}
 
     for _, slotKey in ipairs(SLOT_KEYS) do
         local item = loadout[slotKey]
-        local slots = slotKey == "tool" and toolSlots or gearSlots
-        local hasRoom = #slots > 0
-        if item and slots == gearSlots then
-            usedGearSlots = usedGearSlots + 1
-            hasRoom = usedGearSlots <= #gearSlots
-        end
-
-        if item and hasRoom then
-            local wornSlot, position = FindItem(item, slots, taken)
-            if wornSlot then
+        if item then
+            local wornSlot = FindWornSlot(item, slots[slotKey], taken)
+            local info, isSaved = FindInBags(item, bags)
+            if wornSlot and (not isSaved or IsSameCopy(item.name, GetInventoryItemLink("player", wornSlot))) then
                 taken[wornSlot] = true
-            elseif position then
-                table.insert(moves, { item = item, slots = slots, position = position })
+            elseif info then
+                found[slotKey] = info
             else
-                table.insert(missing, item)
+                table.insert(missing, item.name or "item " .. item.id)
             end
         end
     end
 
-    return moves, missing, taken
+    for _, slotKey in ipairs(SLOT_KEYS) do
+        local info = found[slotKey]
+        local targetSlot = info and ChooseSlot(info.itemID, slots[slotKey], taken)
+        if targetSlot then
+            info.targetSlot = targetSlot
+            taken[targetSlot] = true
+            table.insert(moves, info)
+        end
+    end
+    return moves, missing
 end
 
 --------------------------------------------------------------------------------
 -- Equipping
 --------------------------------------------------------------------------------
 
-local function GetUniqueCategory(itemID)
-    return (select(4, C_Item.GetItemUniquenessByID(itemID)))
-end
+local function EquipFromBag(info)
+    if info.isLocked or IsInventoryItemLocked(info.targetSlot) or GetCursorInfo() then return end
 
--- Accessories can be unique-equipped per category (one hat, one apron...), so a new item has to
--- replace the worn item of its own category. Otherwise an empty slot is preferred.
-local function ChooseSlot(item, slots, taken)
-    local category = GetUniqueCategory(item.id)
-    local choice, choiceIsEmpty
-
-    for _, slotID in ipairs(slots) do
-        if not taken[slotID] then
-            local wornID = GetInventoryItemID("player", slotID)
-            if wornID and category and GetUniqueCategory(wornID) == category then
-                return slotID
-            end
-            if not choice or (not wornID and not choiceIsEmpty) then
-                choice, choiceIsEmpty = slotID, not wornID
-            end
-        end
+    C_Container.PickupContainerItem(info.bag, info.slot)
+    if C_PaperDollInfo.CursorCanGoInSlot(info.targetSlot) then
+        PickupInventoryItem(info.targetSlot)
+        -- An unbound item stays on the cursor while the game asks to confirm the binding.
+        if not info.isBound then return end
     end
-
-    return choice
-end
-
-local function RunMoves(moves, taken)
-    for _, move in ipairs(moves) do
-        local slotID = ChooseSlot(move.item, move.slots, taken)
-        if slotID then
-            taken[slotID] = true
-
-            local position = move.position
-            local isBusy = position.isLocked or IsInventoryItemLocked(slotID) or GetCursorInfo() ~= nil
-            if not isBusy then
-                C_Container.PickupContainerItem(position.bag, position.bagSlot)
-                if C_PaperDollInfo.CursorCanGoInSlot(slotID) then
-                    PickupInventoryItem(slotID)
-                    -- Unbound items stay on the cursor while the game asks to confirm the binding.
-                    if position.isBound and CursorHasItem() then ClearCursor() end
-                else
-                    ClearCursor()
-                end
-            end
-        end
-    end
+    ClearCursor()
 end
 
 local queue = {} -- [profession] = { skillLineID, isManual, attempts }
-local queueTimer
-local reportedMissing = {}
+local isQueueScheduled = false
 local ProcessQueue
 
 local function ScheduleQueue(delay)
-    if queueTimer then return end
-    queueTimer = C_Timer.NewTimer(delay, function()
-        queueTimer = nil
+    if isQueueScheduled then return end
+    isQueueScheduled = true
+    C_Timer.After(delay, function()
+        isQueueScheduled = false
         ProcessQueue()
     end)
 end
 
-local function ReportMissing(request, missing)
-    local names = {}
-    for _, item in ipairs(missing) do
-        local key = request.skillLineID .. ":" .. item.id
-        if request.isManual or not reportedMissing[key] then
-            reportedMissing[key] = true
-            table.insert(names, item.name or C_Item.GetItemNameByID(item.id) or tostring(item.id))
-        end
-    end
-    if #names > 0 then
-        Core.Print("Not in your bags: " .. table.concat(names, ", "))
-    end
-end
-
--- Equipping is asynchronous and can be refused (locked item, busy cursor, casting...), so every pass
--- compares the loadout with what is really worn and tries again until it matches.
+-- Equipping takes a moment and the game can refuse it (locked item, busy cursor, casting...), so
+-- each pass compares the loadout with what is really worn and tries again until it matches.
 function ProcessQueue()
     if InCombatLockdown() then return end -- PLAYER_REGEN_ENABLED resumes the queue.
 
-    local needsRetry = false
+    local bags = ScanBags()
     for profession, request in pairs(queue) do
-        local moves, missing, taken = Core.PlanLoadout(request.skillLineID, profession)
-        local name = Core.GetLineInfo(request.skillLineID).professionName
+        local name = GetLineName(request.skillLineID)
+        local moves, missing = PlanLoadout(AutoProfGear_Loadouts[request.skillLineID], profession, bags)
 
-        if #moves == 0 then
+        if #moves > 0 and request.attempts < MAX_ATTEMPTS then
+            request.attempts = request.attempts + 1
+            for _, info in ipairs(moves) do EquipFromBag(info) end
+            ScheduleQueue(RETRY_DELAY)
+        else
             queue[profession] = nil
-            if request.attempts > 0 then
+            if #moves > 0 then
+                Core.Print("Could not equip the whole " .. name .. " set. Please try again.")
+            elseif request.attempts > 0 then
                 Core.Print(name .. " set equipped.")
             end
-            ReportMissing(request, missing)
-        elseif request.attempts >= MAX_ATTEMPTS then
-            queue[profession] = nil
-            Core.Print("Could not equip the whole " .. name .. " set. Please try again.")
-        else
-            request.attempts = request.attempts + 1
-            RunMoves(moves, taken)
-            needsRetry = true
+            if #missing > 0 and (request.isManual or request.attempts > 0) then
+                Core.Print("Not in your bags: " .. table.concat(missing, ", "))
+            end
         end
     end
-
-    if needsRetry then ScheduleQueue(RETRY_DELAY) end
-    addonTable.Broker.Refresh()
 end
 
--- Equips a loadout now, or as soon as combat ends. isManual marks a direct request from the player.
+-- Equips a loadout now, or when combat ends. isManual marks a direct request from the player.
 function Core.RequestEquip(skillLineID, profession, isManual)
+    local request = queue[profession]
     if not Core.HasLoadout(skillLineID) then
         queue[profession] = nil
-        return
-    end
-
-    local request = queue[profession]
-    if request and request.skillLineID == skillLineID then
-        request.isManual = request.isManual or isManual
-    else
+    elseif not request or request.skillLineID ~= skillLineID then
         queue[profession] = { skillLineID = skillLineID, isManual = isManual, attempts = 0 }
+        ScheduleQueue(0)
     end
-    ScheduleQueue(0)
 end
 
 --------------------------------------------------------------------------------
@@ -283,11 +217,8 @@ end
 
 local function RefreshViews()
     if currentProfessionID then
-        addonTable.UI.UpdateView(
-            Core.GetLineInfo(currentProfessionID).professionName,
-            AutoProfGear_Loadouts[currentProfessionID],
-            currentProfession
-        )
+        local loadout = AutoProfGear_Loadouts[currentProfessionID] or {}
+        addonTable.UI.UpdateView(GetLineName(currentProfessionID), loadout, currentProfession)
     end
     addonTable.Broker.Refresh()
 end
@@ -295,41 +226,38 @@ end
 function Core.SaveItemToLoadout(slotKey, itemID, itemLink)
     if not currentProfessionID then return end
 
-    local expectedType = slotKey == "tool" and Enum.InventoryType.IndexProfessionToolType
-        or Enum.InventoryType.IndexProfessionGearType
+    local isTool = slotKey == "tool"
+    local expectedType = isTool and Enum.InventoryType.IndexProfessionToolType or Enum.InventoryType.IndexProfessionGearType
     if C_Item.GetItemInventoryTypeByID(itemID) ~= expectedType then
-        Core.Print((itemLink or itemID) .. " is not a profession " .. (slotKey == "tool" and "tool." or "accessory."))
+        Core.Print(itemLink .. " is not a profession " .. (isTool and "tool." or "accessory."))
         return
     end
 
     AutoProfGear_Loadouts[currentProfessionID] = AutoProfGear_Loadouts[currentProfessionID] or {}
     AutoProfGear_Loadouts[currentProfessionID][slotKey] = { id = itemID, name = itemLink }
-    Core.Print("Saved to " .. slotKey .. ": " .. (itemLink or itemID))
+    Core.Print("Saved to " .. slotKey .. ": " .. itemLink)
     RefreshViews()
 end
 
 function Core.RemoveItemFromLoadout(slotKey)
-    local loadout = currentProfessionID and AutoProfGear_Loadouts[currentProfessionID]
-    if not loadout or not loadout[slotKey] then return end
-
-    loadout[slotKey] = nil
-    Core.Print("Removed from " .. slotKey)
-    RefreshViews()
+    local loadout = AutoProfGear_Loadouts[currentProfessionID]
+    if loadout and loadout[slotKey] then
+        loadout[slotKey] = nil
+        Core.Print("Removed from " .. slotKey)
+        RefreshViews()
+    end
 end
 
 -- Saves the worn equipment of a profession as a loadout. Returns false if nothing is worn.
-function Core.SaveEquipped(skillLineID, profession)
-    local toolSlots, gearSlots = Core.GetSlots(profession)
-    local slotIDs = { tool = toolSlots[1], acc1 = gearSlots[1], acc2 = gearSlots[2] }
+function Core.SaveWorn(skillLineID, profession)
+    local slots = Core.GetSlots(profession)
     local loadout = {}
-
-    for slotKey, slotID in pairs(slotIDs) do
+    for slotKey, slotID in pairs({ tool = slots.tool[1], acc1 = slots.acc1[1], acc2 = slots.acc2[2] }) do
         local itemID = GetInventoryItemID("player", slotID)
         if itemID then
             loadout[slotKey] = { id = itemID, name = GetInventoryItemLink("player", slotID) }
         end
     end
-
     if not next(loadout) then return false end
 
     AutoProfGear_Loadouts[skillLineID] = loadout
@@ -354,25 +282,18 @@ local function IsOwnProfession()
 end
 
 local function CheckCurrentState(profInfo)
-    if not profInfo or not profInfo.professionID then
-        profInfo = C_TradeSkillUI.GetChildProfessionInfo()
-    end
-
-    if not IsOwnProfession() or not profInfo or profInfo.professionID == 0 or not profInfo.profession then
-        currentProfessionID, currentProfession = nil, nil
+    if not IsOwnProfession() or profInfo.professionID == 0 or not profInfo.profession then
+        currentProfessionID = nil
         addonTable.UI.Hide()
-        return
-    end
-
-    if currentProfessionID ~= profInfo.professionID then
+    elseif currentProfessionID ~= profInfo.professionID then
         currentProfessionID, currentProfession = profInfo.professionID, profInfo.profession
         RefreshViews()
         Core.RequestEquip(currentProfessionID, currentProfession, false)
     end
 end
 
-EventRegistry:RegisterCallback("Professions.SelectSkillLine", function(owner, profInfoNew)
-    CheckCurrentState(profInfoNew)
+EventRegistry:RegisterCallback("Professions.SelectSkillLine", function(owner, profInfo)
+    CheckCurrentState(profInfo)
 end, Core)
 
 local eventFrame = CreateFrame("Frame")
@@ -385,12 +306,10 @@ eventFrame:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_REGEN_ENABLED" then
         if next(queue) then ScheduleQueue(0) end
     elseif event == "TRADE_SKILL_CLOSE" then
-        currentProfessionID, currentProfession = nil, nil
-        -- Changing profession also closes the previous one, so wait to see if the window stays closed.
-        C_Timer.After(RETRY_DELAY, function()
-            if not Core.IsWindowOpen() then addonTable.Gathering.SyncToZone() end
-        end)
+        currentProfessionID = nil
+        -- Changing profession also closes the previous one: give the window time to open again.
+        C_Timer.After(RETRY_DELAY, addonTable.Gathering.SyncToZone)
     elseif ProfessionsFrame and ProfessionsFrame:IsVisible() and not C_TradeSkillUI.IsDataSourceChanging() then
-        CheckCurrentState(nil)
+        CheckCurrentState(C_TradeSkillUI.GetChildProfessionInfo())
     end
 end)

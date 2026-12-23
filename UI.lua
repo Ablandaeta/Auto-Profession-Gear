@@ -76,13 +76,11 @@ end
 function UI.UpdateView(professionName, loadout, profession)
     if not container then return end
 
-    loadout = loadout or {}
-    local toolSlots, gearSlots = Core.GetSlots(profession)
-
+    local slots = Core.GetSlots(profession)
     titleText:SetText(professionName .. " Loadout")
-    UpdateSlot(uiSlots.tool, loadout.tool, #toolSlots >= 1)
-    UpdateSlot(uiSlots.acc1, loadout.acc1, #gearSlots >= 1)
-    UpdateSlot(uiSlots.acc2, loadout.acc2, #gearSlots >= 2)
+    UpdateSlot(uiSlots.tool, loadout.tool, #slots.tool >= 1)
+    UpdateSlot(uiSlots.acc1, loadout.acc1, #slots.acc1 >= 1)
+    UpdateSlot(uiSlots.acc2, loadout.acc2, #slots.acc2 >= 2)
     container:Show()
 end
 

@@ -12,11 +12,7 @@
 ## SavedVariablesPerCharacter: AutoProfGear_Loadouts
 ## AddonCompartmentFunc: AutoProfGear_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: AutoProfGear_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: AutoProfGear_OnAddonCompartmentLeave
-
-Libs\LibStub\LibStub.lua
-Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
-Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+## AddonCompartmentFuncOnLeave: GameTooltip_Hide
 
 Core.lua
 UI.lua

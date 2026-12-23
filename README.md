@@ -1,52 +1,74 @@
-# AutoProfGear (v1.0)
+# AutoProfGear (v1.1.0)
 
-**AutoProfGear** is a lightweight World of Warcraft AddOn designed to automatically manage and equip your profession tools and accessories based on the expansion selected in the profession UI.
+**AutoProfGear** is a lightweight World of Warcraft AddOn that manages and equips your profession tools and accessories for the expansion you are working in, both in the profession window and out in the world.
 
-![WoW Version](https://img.shields.io/badge/WoW-11.0.2%20%2F%2012.0-orange)
+![WoW Version](https://img.shields.io/badge/WoW-12.1.7-orange)
 [![License](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
 
 ---
 
 ## Features
 
-- **Smart Loading (Event-Driven):** Uses Blizzard's modern `EventRegistry` system to detect expansion changes without overloading the CPU.
-- **MVC Architecture:** Code separated into `Core.lua` (Logic/Data) and `UI.lua` (Interface) following SOLID design principles.
-- **Drag & Drop System:** Configure your loadouts simply by dragging items from your bag to the interface slots.
-- **Per-Character Persistence:** Saves independent configurations for each of your characters and their respective professions.
-
-## Project Architecture
-
-The project has been refactored to maintain a clear separation of concerns:
-
-- **`Core.lua`**: Handles application state, `SavedVariables` database, and equipment logic via `C_Item.EquipItemByName`.
-- **`UI.lua`**: Manages dynamic frame creation, anchoring to the official `ProfessionsFrame`, and visual icon feedback.
-- **`AutoProfGear.toc`**: Load index and AddOn metadata.
+- **One loadout per expansion:** Selecting an expansion in the profession window equips its tool and accessories.
+- **Gathering broker:** A LibDataBroker feed shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
+- **Manual or automatic:** Switch gathering sets with a click, or let the addon do it when you enter another expansion's zones.
+- **Drag & Drop:** Configure a loadout by dragging items from your bags, or save what you are wearing from the broker menu.
+- **Combat safe:** A switch requested in combat is done as soon as combat ends.
+- **Per-character loadouts:** Each character keeps its own loadouts. The manual/automatic mode is shared by the account.
 
 ---
 
 ## How to Use
 
-1. **Installation:** Copy the `AutoProfGear` folder to your `_retail_/Interface/AddOns/` directory.
-2. **Initial Setup:** Open any profession window (Alchemy, Enchanting, etc.).
-3. **Select Expansion:** Choose an expansion from the filter menu (e.g., *Midnight*). The interface title will change to "Midnight Loadout".
-4. **Equipment Assignment:** Drag your tool and accessories to the 3 corresponding slots (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
-5. **Item Removal:** Right-click any slot to remove its assigned item.
-6. **Automation:** Done! Next time you switch between expansions or professions, the equipment will change automatically.
+### Installation
 
-> **Note:** For game safety, equipment switching will not occur if you are in combat.
+Copy the `AutoProfGear` folder to your `_retail_/Interface/AddOns/` directory.
+
+### Profession window
+
+1. Open any profession window (Alchemy, Herbalism, etc.) and choose an expansion.
+2. Drag your tool and accessories to the slots above the window (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
+3. Right-click a slot to remove its item.
+
+From then on, selecting that expansion equips its loadout.
+
+### Gathering sets
+
+The broker needs a display addon (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
+
+| Action | Result |
+| --- | --- |
+| Left-click | Equips the set of the zone you are in. If there is nothing to switch to, opens the menu. |
+| Right-click | Opens the menu: choose a set, save the worn equipment as a set, or change the mode. |
+
+To create a set, wear the equipment and choose **Save worn equipment as** in the menu.
+
+**Modes** (in the menu or in Options > AddOns > Auto Profession Gear):
+
+- **Manual** (default): sets only change when you click.
+- **Automatic by zone:** equips the set of an expansion when you enter one of its zones. A set you choose by hand is kept until you enter another expansion.
+
+Supported zones: Dragon Isles, Khaz Algar and Midnight.
+
+### Commands
+
+| Command | Result |
+| --- | --- |
+| `/apg` | Opens the menu |
+| `/apg zone` | Equips the set of the zone you are in |
+| `/apg auto`, `/apg manual` | Changes the mode |
+| `/apg settings` | Opens the settings |
 
 ---
 
-## Code Snippet (Event Bus)
+## Project Structure
 
-Implementation of the subscriber to the modern Blizzard UI event bus:
-
-```lua
--- Listen for expansion filter changes
-EventRegistry:RegisterCallback("Professions.SelectSkillLine", function(owner, profInfo)
-    -- Loadout update logic here
-end)
-```
+- **`Core.lua`**: Loadout storage, item matching, the equip queue and the profession window events.
+- **`UI.lua`**: The slots above the profession window.
+- **`Gathering.lua`**: Expansions, zone detection, gathering sets and the manual/automatic mode.
+- **`Broker.lua`**: The LibDataBroker feed, its menu, the minimap addon button and the slash command.
+- **`Options.lua`**: The settings panel.
+- **`Libs/`**: LibStub, CallbackHandler-1.0 and LibDataBroker-1.1.
 
 ## Contributions
 

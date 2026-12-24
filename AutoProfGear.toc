@@ -1,11 +1,17 @@
-## Interface: 120001
+## Interface: 120107
 ## Title: Auto Profession Gear
-## Notes: Cambia automáticamente el equipo de profesión según la expansión.
+## Notes: Automatically switches your profession equipment by expansion.
+## Notes-esES: Cambia automáticamente el equipo de profesión según la expansión.
+## Notes-esMX: Cambia automáticamente el equipo de profesión según la expansión.
 ## Author: Drie Dev
-## Version: 1.0
+## Version: 1.1.0
 ## License: GPL-3.0
-
+## Category: Professions
+## IconTexture: Interface\Icons\ui_profession_herbalism
+## SavedVariables: AutoProfGear_Settings
 ## SavedVariablesPerCharacter: AutoProfGear_Loadouts
 
+# Each file only uses the ones above it.
 Core.lua
+Gathering.lua
 UI.lua

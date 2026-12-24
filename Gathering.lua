@@ -23,17 +23,20 @@ Gathering.MODES = {
     { id = "auto", name = "Automatic by zone", tooltip = "Entering an expansion's zone equips its set, after combat if needed." },
 }
 
--- Returns the player's gathering professions in an expansion, as { [skillLineID] = profession }.
+-- Returns the player's gathering professions in an expansion, as { [skillLineID] = profession }, and
+-- their names, as { [skillLineID] = name }.
 local function GetLines(expansion)
-    local lines = {}
+    local lines, names = {}, {}
     local prof1, prof2, _, fishing = GetProfessions()
     for _, index in pairs({ prof1 = prof1, prof2 = prof2, fishing = fishing }) do
-        local profession = PROFESSIONS[(select(7, GetProfessionInfo(index)))]
+        local name, _, _, _, _, _, baseLine = GetProfessionInfo(index)
+        local profession = PROFESSIONS[baseLine]
         if profession then
-            lines[expansion.lines[profession]] = profession
+            local skillLineID = expansion.lines[profession]
+            lines[skillLineID], names[skillLineID] = profession, name
         end
     end
-    return lines
+    return lines, names
 end
 
 -- Expansion of the zone the player is in, or nil outside of the supported continents.
@@ -57,6 +60,16 @@ function Gathering.IsWorn(expansion)
         end
     end
     return isWorn
+end
+
+-- Name of an expansion with the professions that have a set saved, as in "Midnight (Mining)".
+function Gathering.GetSetName(expansion)
+    local saved = {}
+    for skillLineID, name in pairs((select(2, GetLines(expansion)))) do
+        if Core.HasLoadout(skillLineID) then table.insert(saved, name) end
+    end
+    table.sort(saved)
+    return expansion.name .. (#saved > 0 and " (" .. table.concat(saved, ", ") .. ")" or "")
 end
 
 -- In automatic mode, choosing another set by hand turns off the switching until the player leaves
@@ -98,16 +111,6 @@ function Gathering.SetMode(mode)
     AutoProfGear_Settings.mode = mode
     overriddenExpansion = nil
     Gathering.SyncToZone()
-end
-
--- Saves the worn equipment of every gathering profession as the set of an expansion.
-function Gathering.SaveWorn(expansion)
-    local hasSaved = false
-    for skillLineID, profession in pairs(GetLines(expansion)) do
-        hasSaved = Core.SaveWorn(skillLineID, profession) or hasSaved
-    end
-    Core.Print(hasSaved and "Worn equipment saved as the " .. expansion.name .. " set."
-        or "You are not wearing any gathering equipment.")
 end
 
 local eventFrame = CreateFrame("Frame")

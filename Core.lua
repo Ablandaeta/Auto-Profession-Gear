@@ -248,9 +248,11 @@ function Core.RemoveItemFromLoadout(slotKey)
     end
 end
 
--- Saves the worn equipment of a profession as a loadout. Returns false if nothing is worn.
-function Core.SaveWorn(skillLineID, profession)
-    local slots = Core.GetSlots(profession)
+-- Saves the worn equipment of the profession in the window, and only that one, as its loadout.
+function Core.SaveWorn()
+    if not currentProfessionID then return end
+
+    local slots = Core.GetSlots(currentProfession)
     local loadout = {}
     for slotKey, slotID in pairs({ tool = slots.tool[1], acc1 = slots.acc1[1], acc2 = slots.acc2[2] }) do
         local itemID = GetInventoryItemID("player", slotID)
@@ -258,11 +260,14 @@ function Core.SaveWorn(skillLineID, profession)
             loadout[slotKey] = { id = itemID, name = GetInventoryItemLink("player", slotID) }
         end
     end
-    if not next(loadout) then return false end
+    if not next(loadout) then
+        Core.Print("You are not wearing any equipment for this profession.")
+        return
+    end
 
-    AutoProfGear_Loadouts[skillLineID] = loadout
+    AutoProfGear_Loadouts[currentProfessionID] = loadout
+    Core.Print("Worn equipment saved as the " .. GetLineName(currentProfessionID) .. " loadout.")
     RefreshViews()
-    return true
 end
 
 --------------------------------------------------------------------------------

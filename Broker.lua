@@ -15,14 +15,15 @@ end
 
 local function BuildMenu(owner, root)
     root:CreateTitle("Gathering sets")
+    local hasSets = false
     for _, expansion in ipairs(Gathering.EXPANSIONS) do
-        local option = root:CreateRadio(expansion.name, Gathering.IsWorn, EquipSet, expansion)
-        option:SetEnabled(Gathering.IsWorn(expansion) ~= nil)
+        local option = root:CreateRadio(Gathering.GetSetName(expansion), Gathering.IsWorn, EquipSet, expansion)
+        local isSaved = Gathering.IsWorn(expansion) ~= nil
+        option:SetEnabled(isSaved)
+        hasSets = hasSets or isSaved
     end
-
-    local save = root:CreateButton("Save worn equipment as")
-    for _, expansion in ipairs(Gathering.EXPANSIONS) do
-        save:CreateButton(expansion.name, Gathering.SaveWorn, expansion)
+    if not hasSets then
+        root:CreateTitle("Save them in the profession window")
     end
 
     root:CreateTitle("Mode")
@@ -31,7 +32,7 @@ local function BuildMenu(owner, root)
     end
 end
 
-local function OpenMenu(owner)
+function Broker.OpenMenu(owner)
     -- Wait a frame: a click inside another menu closes every open menu right after its callback.
     C_Timer.After(0, function()
         MenuUtil.CreateContextMenu(owner, BuildMenu)
@@ -45,7 +46,7 @@ local function OnClick(owner, button)
     if button ~= "RightButton" and expansion and Gathering.IsWorn(expansion) == false then
         EquipSet(expansion)
     else
-        OpenMenu(owner)
+        Broker.OpenMenu(owner)
     end
 end
 
@@ -58,7 +59,7 @@ local function OnTooltipShow(tooltip)
         tooltip:AddDoubleLine(expansion.name .. (isZone and " (this zone)" or ""), status, nil, nil, nil, 1, 1, 1)
     end
     tooltip:AddLine("Left-click: equip the set of this zone", 0.5, 0.5, 0.5)
-    tooltip:AddLine("Right-click: choose or save a set", 0.5, 0.5, 0.5)
+    tooltip:AddLine("Right-click: choose a set or the mode", 0.5, 0.5, 0.5)
 end
 
 local dataObject
@@ -115,6 +116,6 @@ SlashCmdList.AUTOPROFGEAR = function(message)
     if strtrim(message) == "zone" then
         OnClick(UIParent, "LeftButton")
     else
-        OpenMenu(UIParent)
+        Broker.OpenMenu(UIParent)
     end
 end

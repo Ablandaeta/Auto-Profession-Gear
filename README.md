@@ -12,7 +12,7 @@
 - **One loadout per expansion:** Selecting an expansion in the profession window equips its tool and accessories.
 - **Gathering broker:** A button for your info bar shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
 - **Manual or automatic:** Switch gathering sets with a click, or let the addon do it when you enter another expansion's zones.
-- **Drag & Drop:** Configure a loadout by dragging items from your bags, or save what you are wearing from the broker menu.
+- **Easy setup:** Save what you are wearing with one button, or drag items from your bags. Each profession is saved separately.
 - **Combat safe:** A switch requested in combat is done as soon as combat ends.
 - **Per-character loadouts:** Each character keeps its own loadouts. The manual/automatic mode is shared by the account.
 
@@ -27,21 +27,23 @@ Copy the `AutoProfGear` folder to your `_retail_/Interface/AddOns/` directory.
 ### Profession window
 
 1. Open any profession window (Alchemy, Herbalism, etc.) and choose an expansion.
-2. Drag your tool and accessories to the slots above the window (`[Tool]`, `[Acc 1]`, `[Acc 2]`).
-3. Right-click a slot to remove its item.
+2. Wear its tool and accessories and click **Save worn gear**, above the window. It saves only the profession and expansion you have open.
+3. You can also drag items to the slots (`[Tool]`, `[Acc 1]`, `[Acc 2]`), and right-click a slot to remove its item.
 
 From then on, selecting that expansion equips its loadout.
 
 ### Gathering sets
+
+A gathering set is made of the loadouts you saved for an expansion, one for each gathering profession. The menu shows which ones each set has, as in "Midnight (Herbalism, Mining)".
+
+Open the menu with the **Gathering sets** button above the profession window, or from the broker.
 
 The broker appears in any addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
 
 | Action | Result |
 | --- | --- |
 | Left-click | Equips the set of the zone you are in. If there is nothing to switch to, opens the menu. |
-| Right-click | Opens the menu: choose a set, save the worn equipment as a set, or change the mode. |
-
-To create a set, wear the equipment and choose **Save worn equipment as** in the menu.
+| Right-click | Opens the menu: choose a set or change the mode. |
 
 **Modes** (in the menu or in Options > AddOns > Auto Profession Gear):
 
@@ -62,7 +64,7 @@ Supported zones: Dragon Isles, Khaz Algar and Midnight.
 ## Project Structure
 
 - **`Core.lua`**: Loadout storage, item matching, the equip queue and the profession window events.
-- **`UI.lua`**: The slots above the profession window.
+- **`UI.lua`**: The slots and buttons above the profession window.
 - **`Gathering.lua`**: Expansions, zone detection, gathering sets and the manual/automatic mode.
 - **`Broker.lua`**: The broker, its menu, the minimap addon button and the slash command.
 - **`Options.lua`**: The settings panel.

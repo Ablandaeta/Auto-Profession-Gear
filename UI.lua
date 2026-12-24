@@ -4,7 +4,7 @@ local Core = addonTable.Core
 local UI = {}
 addonTable.UI = UI
 
-local container, titleText
+local container, titleText, menuButton
 local uiSlots = {}
 
 local function ShowSlotTooltip(self)
@@ -59,6 +59,22 @@ local function CreateSlot(parent, name, slotKey, slotLabel, placeholder, xOffset
     uiSlots[slotKey] = btn
 end
 
+local function CreateButton(parent, name, text, point, onClick, description)
+    local btn = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+    btn:SetSize(120, 20)
+    btn:SetPoint(point .. "RIGHT", parent, point .. "LEFT", -10, 0)
+    btn:SetText(text)
+    btn:SetScript("OnClick", onClick)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(text)
+        GameTooltip:AddLine(description, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", GameTooltip_Hide)
+    return btn
+end
+
 local function UpdateSlot(btn, item, isAvailable)
     btn.item = item
     if item then
@@ -81,6 +97,7 @@ function UI.UpdateView(professionName, loadout, profession)
     UpdateSlot(uiSlots.tool, loadout.tool, #slots.tool >= 1)
     UpdateSlot(uiSlots.acc1, loadout.acc1, #slots.acc1 >= 1)
     UpdateSlot(uiSlots.acc2, loadout.acc2, #slots.acc2 >= 2)
+    menuButton:SetShown(addonTable.Gathering.EXPANSIONS[1].lines[profession] ~= nil)
     container:Show()
 end
 
@@ -101,4 +118,9 @@ EventUtil.ContinueOnAddOnLoaded("Blizzard_Professions", function()
     CreateSlot(container, "APG_Slot_Acc2", "acc2", "Accessory 2", "[Acc 2]", 0)
     CreateSlot(container, "APG_Slot_Acc1", "acc1", "Accessory 1", "[Acc 1]", 50)
     CreateSlot(container, "APG_Slot_Tool", "tool", "Tool", "[Tool]", 100)
+
+    CreateButton(container, "APG_SaveButton", "Save worn gear", "TOP", Core.SaveWorn,
+        "Saves the equipment you are wearing for the profession and expansion of this window. Your other professions do not change.")
+    menuButton = CreateButton(container, "APG_MenuButton", "Gathering sets", "BOTTOM", function(self) addonTable.Broker.OpenMenu(self) end,
+        "Switch to the set of another expansion, or choose between manual and automatic mode.")
 end)

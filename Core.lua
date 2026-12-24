@@ -223,6 +223,28 @@ local function RefreshViews()
     addonTable.Broker.Refresh()
 end
 
+-- Skill lines are numbered by expansion. Add the next one here and in Gathering.EXPANSIONS.
+local function GetLineExpansion(skillLineID)
+    return skillLineID >= 2906 and LE_EXPANSION_MIDNIGHT
+        or skillLineID >= 2871 and LE_EXPANSION_WAR_WITHIN
+        or skillLineID >= 2822 and LE_EXPANSION_DRAGONFLIGHT
+end
+
+-- Warns about saved items that are not from the expansion in the profession window.
+local function WarnOtherExpansion(items)
+    local expansion, links = GetLineExpansion(currentProfessionID), {}
+    for _, item in pairs(items) do
+        local itemExpansion = select(15, C_Item.GetItemInfo(item.name))
+        if expansion and itemExpansion and itemExpansion ~= expansion then
+            table.insert(links, item.name)
+        end
+    end
+    if #links > 0 then
+        Core.Print("|cFFFF2020Careful:|r saved to " .. GetLineName(currentProfessionID)
+            .. ", but from another expansion: " .. table.concat(links, ", "))
+    end
+end
+
 function Core.SaveItemToLoadout(slotKey, itemID, itemLink)
     if not currentProfessionID then return end
 
@@ -236,6 +258,7 @@ function Core.SaveItemToLoadout(slotKey, itemID, itemLink)
     AutoProfGear_Loadouts[currentProfessionID] = AutoProfGear_Loadouts[currentProfessionID] or {}
     AutoProfGear_Loadouts[currentProfessionID][slotKey] = { id = itemID, name = itemLink }
     Core.Print("Saved to " .. slotKey .. ": " .. itemLink)
+    WarnOtherExpansion({ AutoProfGear_Loadouts[currentProfessionID][slotKey] })
     RefreshViews()
 end
 
@@ -267,6 +290,7 @@ function Core.SaveWorn()
 
     AutoProfGear_Loadouts[currentProfessionID] = loadout
     Core.Print("Worn equipment saved as the " .. GetLineName(currentProfessionID) .. " loadout.")
+    WarnOtherExpansion(loadout)
     RefreshViews()
 end
 

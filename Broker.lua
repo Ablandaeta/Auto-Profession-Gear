@@ -26,10 +26,13 @@ local function BuildMenu(owner, root)
         root:CreateTitle("Save them in the profession window")
     end
 
-    root:CreateTitle("Mode")
+    root:CreateTitle("Switch gathering sets")
     for _, mode in ipairs(Gathering.MODES) do
         root:CreateRadio(mode.name, IsMode, Gathering.SetMode, mode.id)
     end
+
+    root:CreateTitle("Crafting sets")
+    root:CreateTitle("Switch with the expansion of the profession window", HIGHLIGHT_FONT_COLOR)
 end
 
 function Broker.OpenMenu(owner)
@@ -58,8 +61,8 @@ local function OnTooltipShow(tooltip)
         local isZone = expansion == Gathering.GetZoneExpansion()
         tooltip:AddDoubleLine(expansion.name .. (isZone and " (this zone)" or ""), status, nil, nil, nil, 1, 1, 1)
     end
-    tooltip:AddLine("Left-click: equip the set of this zone", 0.5, 0.5, 0.5)
-    tooltip:AddLine("Right-click: choose a set or the mode", 0.5, 0.5, 0.5)
+    tooltip:AddLine("Left-click: equip the gathering set of this zone", 0.5, 0.5, 0.5)
+    tooltip:AddLine("Right-click: open the menu", 0.5, 0.5, 0.5)
 end
 
 local dataObject

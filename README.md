@@ -18,6 +18,17 @@
 
 ---
 
+## When Equipment Switches
+
+| Professions | What switches the equipment |
+| --- | --- |
+| Crafting (Alchemy, Blacksmithing, Enchanting...) | Choosing an expansion in the profession window, wherever you are. |
+| Gathering (Herbalism, Mining, Skinning, Fishing) | The same, and also the menu or, in automatic mode, the zone you enter. |
+
+Each profession is independent. With Alchemy and Herbalism, for example, entering Khaz Algar can switch your Herbalism equipment, but never your Alchemy equipment.
+
+---
+
 ## How to Use
 
 ### Installation
@@ -27,7 +38,7 @@ Copy the `AutoProfGear` folder to your `_retail_/Interface/AddOns/` directory.
 ### Profession window
 
 1. Open any profession window (Alchemy, Herbalism, etc.) and choose an expansion.
-2. Wear its tool and accessories and click **Save worn gear**, above the window. It saves only the profession and expansion you have open.
+2. Wear its tool and accessories and click **Save worn gear**, above the window. It saves only the profession and expansion you have open, and warns you if an item is from another expansion.
 3. You can also drag items to the slots (`[Tool]`, `[Acc 1]`, `[Acc 2]`), and right-click a slot to remove its item.
 
 From then on, selecting that expansion equips its loadout.
@@ -36,7 +47,7 @@ From then on, selecting that expansion equips its loadout.
 
 A gathering set is made of the loadouts you saved for an expansion, one for each gathering profession. The menu shows which ones each set has, as in "Midnight (Herbalism, Mining)".
 
-Open the menu with the **Gathering sets** button above the profession window, or from the broker.
+Open the menu with the **Options** button above the profession window, or from the broker.
 
 The broker appears in any addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
 

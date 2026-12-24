@@ -1,14 +1,30 @@
+-- Core.lua: saves the loadouts and equips them. It does not depend on the other files.
+--
+-- Each loadout belongs to a "line", which is a profession in one expansion, like Midnight Mining:
+--     line = { id = 2916, profession = Enum.Profession.Mining }
+--     AutoProfGear_Loadouts[line.id] = { tool = item, acc1 = item, acc2 = item }
+--     item = { id = 238015, name = <item link> }
+
 local addonName, addonTable = ...
 
 local Core = {}
 addonTable.Core = Core
 
-local SLOT_KEYS = { "tool", "acc1", "acc2" }
-local RETRY_DELAY = 0.5
-local MAX_ATTEMPTS = 5
+Core.SLOT_KEYS = { "tool", "acc1", "acc2" }
 
--- Expansion skill line and profession open in the profession window.
-local currentProfessionID, currentProfession
+-- Expansions with profession equipment, newest first. To support another one, add it here.
+--     level: expansion of its items
+--     firstLine: lowest ID of its lines
+--     mapID: continent that contains all of its zones
+--     gathering: IDs of its gathering lines
+Core.EXPANSIONS = {
+    { name = "Midnight", level = LE_EXPANSION_MIDNIGHT, firstLine = 2906, mapID = 2537,
+        gathering = { Herbalism = 2912, Mining = 2916, Skinning = 2917, Fishing = 2911 } },
+    { name = "Khaz Algar", level = LE_EXPANSION_WAR_WITHIN, firstLine = 2871, mapID = 2274,
+        gathering = { Herbalism = 2877, Mining = 2881, Skinning = 2882, Fishing = 2876 } },
+    { name = "Dragon Isles", level = LE_EXPANSION_DRAGONFLIGHT, firstLine = 2822, mapID = 1978,
+        gathering = { Herbalism = 2832, Mining = 2833, Skinning = 2834, Fishing = 2826 } },
+}
 
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
     AutoProfGear_Loadouts = AutoProfGear_Loadouts or {}
@@ -19,26 +35,103 @@ function Core.Print(message)
     print("|cFF00FFFF[AutoProfGear]|r " .. message)
 end
 
-local function GetLineName(skillLineID)
-    return C_TradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID).professionName
+function Core.GetLineName(line)
+    return C_TradeSkillUI.GetProfessionInfoBySkillLineID(line.id).professionName
 end
 
-function Core.HasLoadout(skillLineID)
-    return next(AutoProfGear_Loadouts[skillLineID] or {}) ~= nil
-end
-
--- Returns the inventory slots where each item of a loadout can go. A profession has one tool slot,
--- which has the lowest ID, and up to two accessory slots.
-function Core.GetSlots(profession)
-    local slots = C_TradeSkillUI.GetProfessionSlots(profession)
+-- Returns the inventory slots of a profession in the order of SLOT_KEYS. The tool slot has the
+-- lowest ID. Some professions have only one accessory slot.
+function Core.GetSlots(line)
+    local slots = C_TradeSkillUI.GetProfessionSlots(line.profession)
     table.sort(slots)
-    local accessorySlots = { slots[2], slots[3] }
-    return { tool = { slots[1] }, acc1 = accessorySlots, acc2 = accessorySlots }
+    return slots
+end
+
+--------------------------------------------------------------------------------
+-- Loadouts
+--------------------------------------------------------------------------------
+
+function Core.GetLoadout(line)
+    return AutoProfGear_Loadouts[line.id] or {}
+end
+
+function Core.HasLoadout(line)
+    return next(Core.GetLoadout(line)) ~= nil
+end
+
+-- Warns about the items that are not from the expansion of the line.
+local function WarnOtherExpansion(line, items)
+    local level
+    for _, expansion in ipairs(Core.EXPANSIONS) do
+        if line.id >= expansion.firstLine then
+            level = expansion.level
+            break
+        end
+    end
+
+    local links = {}
+    for _, item in pairs(items) do
+        local itemLevel = select(15, C_Item.GetItemInfo(item.name))
+        if level and itemLevel and itemLevel ~= level then table.insert(links, item.name) end
+    end
+    if #links > 0 then
+        Core.Print("|cFFFF2020Careful:|r saved to " .. Core.GetLineName(line)
+            .. ", but from another expansion: " .. table.concat(links, ", "))
+    end
+end
+
+function Core.SaveItem(line, slotKey, itemID, itemLink)
+    local isTool = slotKey == "tool"
+    local expectedType = isTool and Enum.InventoryType.IndexProfessionToolType or Enum.InventoryType.IndexProfessionGearType
+    if C_Item.GetItemInventoryTypeByID(itemID) ~= expectedType then
+        Core.Print(itemLink .. " is not a profession " .. (isTool and "tool." or "accessory."))
+        return
+    end
+
+    local item = { id = itemID, name = itemLink }
+    AutoProfGear_Loadouts[line.id] = Core.GetLoadout(line)
+    AutoProfGear_Loadouts[line.id][slotKey] = item
+    Core.Print("Saved to " .. slotKey .. ": " .. itemLink)
+    WarnOtherExpansion(line, { item })
+end
+
+function Core.RemoveItem(line, slotKey)
+    local loadout = Core.GetLoadout(line)
+    if loadout[slotKey] then
+        loadout[slotKey] = nil
+        Core.Print("Removed from " .. slotKey)
+    end
+end
+
+-- Replaces the loadout with the equipment of that profession the player is wearing.
+function Core.SaveWorn(line)
+    local loadout = {}
+    for i, slotID in ipairs(Core.GetSlots(line)) do
+        local itemID = GetInventoryItemID("player", slotID)
+        if itemID then
+            loadout[Core.SLOT_KEYS[i]] = { id = itemID, name = GetInventoryItemLink("player", slotID) }
+        end
+    end
+    if not next(loadout) then
+        Core.Print("You are not wearing any equipment for this profession.")
+        return
+    end
+
+    AutoProfGear_Loadouts[line.id] = loadout
+    Core.Print("Worn equipment saved as the " .. Core.GetLineName(line) .. " loadout.")
+    WarnOtherExpansion(line, loadout)
 end
 
 --------------------------------------------------------------------------------
 -- Comparing a loadout with what is worn and in the bags
 --------------------------------------------------------------------------------
+
+-- Returns the slots where each item of a loadout can go: accessories can use either of theirs.
+local function GetAllowedSlots(line)
+    local slots = Core.GetSlots(line)
+    local accessorySlots = { slots[2], slots[3] }
+    return { tool = { slots[1] }, acc1 = accessorySlots, acc2 = accessorySlots }
+end
 
 local function FindWornSlot(item, slots, taken)
     for _, slotID in ipairs(slots) do
@@ -48,10 +141,11 @@ local function FindWornSlot(item, slots, taken)
     end
 end
 
--- Ignores which copy of an item is worn, so it does not need to look in the bags.
-function Core.IsLoadoutWorn(skillLineID, profession)
-    local slots, taken = Core.GetSlots(profession), {}
-    for slotKey, item in pairs(AutoProfGear_Loadouts[skillLineID]) do
+-- Ignores which copy of an item is worn, so it does not need to look in the bags. A line without
+-- loadout has nothing missing, so it counts as worn.
+function Core.IsLoadoutWorn(line)
+    local slots, taken = GetAllowedSlots(line), {}
+    for slotKey, item in pairs(Core.GetLoadout(line)) do
         local slotID = FindWornSlot(item, slots[slotKey], taken)
         if not slotID then return false end
         taken[slotID] = true
@@ -59,6 +153,7 @@ function Core.IsLoadoutWorn(skillLineID, profession)
     return true
 end
 
+-- Returns the items in the bags, as { [itemID] = { copy, copy... } }.
 local function ScanBags()
     local bags = {}
     for bag = Enum.BagIndex.Backpack, NUM_BAG_SLOTS do
@@ -112,11 +207,12 @@ local function ChooseSlot(itemID, slots, taken)
 end
 
 -- Returns the bag items to equip, each with its targetSlot, and the names of the items not found.
-local function PlanLoadout(loadout, profession, bags)
-    local slots = Core.GetSlots(profession)
+local function PlanEquip(line, bags)
+    local loadout, slots = Core.GetLoadout(line), GetAllowedSlots(line)
     local moves, missing, taken, found = {}, {}, {}, {}
 
-    for _, slotKey in ipairs(SLOT_KEYS) do
+    -- First the slots that stay as they are, so that no new item takes them.
+    for _, slotKey in ipairs(Core.SLOT_KEYS) do
         local item = loadout[slotKey]
         if item then
             local wornSlot = FindWornSlot(item, slots[slotKey], taken)
@@ -131,7 +227,7 @@ local function PlanLoadout(loadout, profession, bags)
         end
     end
 
-    for _, slotKey in ipairs(SLOT_KEYS) do
+    for _, slotKey in ipairs(Core.SLOT_KEYS) do
         local info = found[slotKey]
         local targetSlot = info and ChooseSlot(info.itemID, slots[slotKey], taken)
         if targetSlot then
@@ -145,7 +241,26 @@ end
 
 --------------------------------------------------------------------------------
 -- Equipping
+--
+-- Equipping takes a moment and the game can refuse it (combat, locked item, busy cursor...). So
+-- requests wait in a queue, and each pass equips what is missing until the loadout is worn.
 --------------------------------------------------------------------------------
+
+local RETRY_DELAY = 0.5
+local MAX_ATTEMPTS = 5
+
+local queue = {} -- [profession] = { line, isManual, attempts }
+local isQueueScheduled = false
+local ProcessQueue
+
+local function ScheduleQueue(delay)
+    if isQueueScheduled then return end
+    isQueueScheduled = true
+    C_Timer.After(delay, function()
+        isQueueScheduled = false
+        ProcessQueue()
+    end)
+end
 
 local function EquipFromBag(info)
     if info.isLocked or IsInventoryItemLocked(info.targetSlot) or GetCursorInfo() then return end
@@ -159,28 +274,12 @@ local function EquipFromBag(info)
     ClearCursor()
 end
 
-local queue = {} -- [profession] = { skillLineID, isManual, attempts }
-local isQueueScheduled = false
-local ProcessQueue
-
-local function ScheduleQueue(delay)
-    if isQueueScheduled then return end
-    isQueueScheduled = true
-    C_Timer.After(delay, function()
-        isQueueScheduled = false
-        ProcessQueue()
-    end)
-end
-
--- Equipping takes a moment and the game can refuse it (locked item, busy cursor, casting...), so
--- each pass compares the loadout with what is really worn and tries again until it matches.
 function ProcessQueue()
     if InCombatLockdown() then return end -- PLAYER_REGEN_ENABLED resumes the queue.
 
     local bags = ScanBags()
     for profession, request in pairs(queue) do
-        local name = GetLineName(request.skillLineID)
-        local moves, missing = PlanLoadout(AutoProfGear_Loadouts[request.skillLineID], profession, bags)
+        local moves, missing = PlanEquip(request.line, bags)
 
         if #moves > 0 and request.attempts < MAX_ATTEMPTS then
             request.attempts = request.attempts + 1
@@ -189,9 +288,9 @@ function ProcessQueue()
         else
             queue[profession] = nil
             if #moves > 0 then
-                Core.Print("Could not equip the whole " .. name .. " set. Please try again.")
+                Core.Print("Could not equip the whole " .. Core.GetLineName(request.line) .. " set. Please try again.")
             elseif request.attempts > 0 then
-                Core.Print(name .. " set equipped.")
+                Core.Print(Core.GetLineName(request.line) .. " set equipped.")
             end
             if #missing > 0 and (request.isManual or request.attempts > 0) then
                 Core.Print("Not in your bags: " .. table.concat(missing, ", "))
@@ -200,145 +299,20 @@ function ProcessQueue()
     end
 end
 
--- Equips a loadout now, or when combat ends. isManual marks a direct request from the player.
-function Core.RequestEquip(skillLineID, profession, isManual)
-    local request = queue[profession]
-    if not Core.HasLoadout(skillLineID) then
-        queue[profession] = nil
-    elseif not request or request.skillLineID ~= skillLineID then
-        queue[profession] = { skillLineID = skillLineID, isManual = isManual, attempts = 0 }
+-- Equips a loadout now, or when combat ends. It replaces any earlier request of that profession, also
+-- when the line has no loadout. isManual marks a direct request from the player.
+function Core.RequestEquip(line, isManual)
+    local request = queue[line.profession]
+    if not Core.HasLoadout(line) then
+        queue[line.profession] = nil
+    elseif not request or request.line.id ~= line.id then
+        queue[line.profession] = { line = line, isManual = isManual, attempts = 0 }
         ScheduleQueue(0)
     end
 end
 
---------------------------------------------------------------------------------
--- Editing loadouts
---------------------------------------------------------------------------------
-
-local function RefreshViews()
-    if currentProfessionID then
-        local loadout = AutoProfGear_Loadouts[currentProfessionID] or {}
-        addonTable.UI.UpdateView(GetLineName(currentProfessionID), loadout, currentProfession)
-    end
-    addonTable.Broker.Refresh()
-end
-
--- Skill lines are numbered by expansion. Add the next one here and in Gathering.EXPANSIONS.
-local function GetLineExpansion(skillLineID)
-    return skillLineID >= 2906 and LE_EXPANSION_MIDNIGHT
-        or skillLineID >= 2871 and LE_EXPANSION_WAR_WITHIN
-        or skillLineID >= 2822 and LE_EXPANSION_DRAGONFLIGHT
-end
-
--- Warns about saved items that are not from the expansion in the profession window.
-local function WarnOtherExpansion(items)
-    local expansion, links = GetLineExpansion(currentProfessionID), {}
-    for _, item in pairs(items) do
-        local itemExpansion = select(15, C_Item.GetItemInfo(item.name))
-        if expansion and itemExpansion and itemExpansion ~= expansion then
-            table.insert(links, item.name)
-        end
-    end
-    if #links > 0 then
-        Core.Print("|cFFFF2020Careful:|r saved to " .. GetLineName(currentProfessionID)
-            .. ", but from another expansion: " .. table.concat(links, ", "))
-    end
-end
-
-function Core.SaveItemToLoadout(slotKey, itemID, itemLink)
-    if not currentProfessionID then return end
-
-    local isTool = slotKey == "tool"
-    local expectedType = isTool and Enum.InventoryType.IndexProfessionToolType or Enum.InventoryType.IndexProfessionGearType
-    if C_Item.GetItemInventoryTypeByID(itemID) ~= expectedType then
-        Core.Print(itemLink .. " is not a profession " .. (isTool and "tool." or "accessory."))
-        return
-    end
-
-    AutoProfGear_Loadouts[currentProfessionID] = AutoProfGear_Loadouts[currentProfessionID] or {}
-    AutoProfGear_Loadouts[currentProfessionID][slotKey] = { id = itemID, name = itemLink }
-    Core.Print("Saved to " .. slotKey .. ": " .. itemLink)
-    WarnOtherExpansion({ AutoProfGear_Loadouts[currentProfessionID][slotKey] })
-    RefreshViews()
-end
-
-function Core.RemoveItemFromLoadout(slotKey)
-    local loadout = AutoProfGear_Loadouts[currentProfessionID]
-    if loadout and loadout[slotKey] then
-        loadout[slotKey] = nil
-        Core.Print("Removed from " .. slotKey)
-        RefreshViews()
-    end
-end
-
--- Saves the worn equipment of the profession in the window, and only that one, as its loadout.
-function Core.SaveWorn()
-    if not currentProfessionID then return end
-
-    local slots = Core.GetSlots(currentProfession)
-    local loadout = {}
-    for slotKey, slotID in pairs({ tool = slots.tool[1], acc1 = slots.acc1[1], acc2 = slots.acc2[2] }) do
-        local itemID = GetInventoryItemID("player", slotID)
-        if itemID then
-            loadout[slotKey] = { id = itemID, name = GetInventoryItemLink("player", slotID) }
-        end
-    end
-    if not next(loadout) then
-        Core.Print("You are not wearing any equipment for this profession.")
-        return
-    end
-
-    AutoProfGear_Loadouts[currentProfessionID] = loadout
-    Core.Print("Worn equipment saved as the " .. GetLineName(currentProfessionID) .. " loadout.")
-    WarnOtherExpansion(loadout)
-    RefreshViews()
-end
-
---------------------------------------------------------------------------------
--- Profession window
---------------------------------------------------------------------------------
-
-function Core.IsWindowOpen()
-    return currentProfessionID ~= nil
-end
-
--- The window can also show NPC crafting, the guild's recipes or another player's linked profession.
-local function IsOwnProfession()
-    return not (C_TradeSkillUI.IsNPCCrafting()
-        or C_TradeSkillUI.IsTradeSkillGuild()
-        or C_TradeSkillUI.IsTradeSkillGuildMember()
-        or C_TradeSkillUI.IsTradeSkillLinked())
-end
-
-local function CheckCurrentState(profInfo)
-    if not IsOwnProfession() or profInfo.professionID == 0 or not profInfo.profession then
-        currentProfessionID = nil
-        addonTable.UI.Hide()
-    elseif currentProfessionID ~= profInfo.professionID then
-        currentProfessionID, currentProfession = profInfo.professionID, profInfo.profession
-        RefreshViews()
-        Core.RequestEquip(currentProfessionID, currentProfession, false)
-    end
-end
-
-EventRegistry:RegisterCallback("Professions.SelectSkillLine", function(owner, profInfo)
-    CheckCurrentState(profInfo)
-end, Core)
-
 local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
-eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
-eventFrame:RegisterEvent("TRADE_SKILL_CLOSE")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-
-eventFrame:SetScript("OnEvent", function(self, event)
-    if event == "PLAYER_REGEN_ENABLED" then
-        if next(queue) then ScheduleQueue(0) end
-    elseif event == "TRADE_SKILL_CLOSE" then
-        currentProfessionID = nil
-        -- Changing profession also closes the previous one: give the window time to open again.
-        C_Timer.After(RETRY_DELAY, addonTable.Gathering.SyncToZone)
-    elseif ProfessionsFrame and ProfessionsFrame:IsVisible() and not C_TradeSkillUI.IsDataSourceChanging() then
-        CheckCurrentState(C_TradeSkillUI.GetChildProfessionInfo())
-    end
+eventFrame:SetScript("OnEvent", function()
+    if next(queue) then ScheduleQueue(0) end
 end)

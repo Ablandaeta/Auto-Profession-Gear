@@ -14,8 +14,7 @@
 ## AddonCompartmentFuncOnEnter: AutoProfGear_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: GameTooltip_Hide
 
+# Each file only uses the ones above it.
 Core.lua
-UI.lua
 Gathering.lua
-Broker.lua
-Options.lua
+UI.lua

@@ -10,7 +10,7 @@
 ## Features
 
 - **One loadout per expansion:** Selecting an expansion in the profession window equips its tool and accessories.
-- **Gathering broker:** A button for your info bar shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
+- **Info bar button (broker):** If you use Titan Panel, ChocolateBar or a similar addon, a button shows which Herbalism, Mining, Skinning and Fishing set you are wearing, and turns red when it does not match the zone you are in.
 - **Manual or automatic:** Switch gathering sets with a click, or let the addon do it when you enter another expansion's zones.
 - **Easy setup:** Save what you are wearing with one button, or drag items from your bags. Each profession is saved separately.
 - **Combat safe:** A switch requested in combat is done as soon as combat ends.
@@ -47,11 +47,11 @@ From then on, selecting that expansion equips its loadout.
 
 A gathering set is made of the loadouts you saved for an expansion, one for each gathering profession. The menu shows which ones each set has, as in "Midnight (Herbalism, Mining)".
 
-Open the menu with the **Options** button above the profession window, or from the broker.
+Open the menu with the **Options** button above the profession window or with `/apg`.
 
-The broker appears in any addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...). Without one, use the addon button on the minimap or `/apg`.
+There is also a button in the addon list of the minimap, and in your info bar if you use an addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...):
 
-| Action | Result |
+| Click | Result |
 | --- | --- |
 | Left-click | Equips the set of the zone you are in. If there is nothing to switch to, opens the menu. |
 | Right-click | Opens the menu: choose a set or change the mode. |
@@ -63,22 +63,17 @@ The broker appears in any addon that shows LibDataBroker feeds (Titan Panel, Cho
 
 Supported zones: Dragon Isles, Khaz Algar and Midnight.
 
-### Commands
-
-| Command | Result |
-| --- | --- |
-| `/apg` | Opens the menu |
-| `/apg zone` | Same as a left-click, for macros |
-
 ---
 
 ## Project Structure
 
-- **`Core.lua`**: Loadout storage, item matching, the equip queue and the profession window events.
-- **`UI.lua`**: The slots and buttons above the profession window.
-- **`Gathering.lua`**: Expansions, zone detection, gathering sets and the manual/automatic mode.
-- **`Broker.lua`**: The broker, its menu, the minimap addon button and the slash command.
-- **`Options.lua`**: The settings panel.
+The files load in this order, and each one only uses the ones above it:
+
+1. **`Core.lua`**: Saves the loadouts and equips them. Also has the list of supported expansions.
+2. **`Gathering.lua`**: Groups the gathering loadouts of an expansion in a set and switches it by zone.
+3. **`UI.lua`**: Everything you see: the menu, the buttons that open it, the slots above the profession window and the settings panel.
+
+To support a new expansion, add it to `Core.EXPANSIONS` in `Core.lua`.
 
 ## Contributions
 

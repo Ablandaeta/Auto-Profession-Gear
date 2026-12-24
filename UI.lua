@@ -1,9 +1,8 @@
 -- UI.lua: everything the player sees and clicks. Uses Core.lua and Gathering.lua.
 --
---     1. The menu
---     2. Opening it without the profession window: /apg and info bars
---     3. The slots and buttons above the profession window
---     4. The settings panel
+--     1. The menu, which also opens with /apg
+--     2. The slots and buttons above the profession window
+--     3. The settings panel
 
 local addonName, addonTable = ...
 
@@ -46,84 +45,13 @@ local function OpenMenu(owner)
     end)
 end
 
---------------------------------------------------------------------------------
--- 2. Opening it without the profession window
---------------------------------------------------------------------------------
-
 SLASH_AUTOPROFGEAR1 = "/apg"
 SlashCmdList.AUTOPROFGEAR = function()
     OpenMenu(UIParent)
 end
 
--- Info bars are other addons that show buttons in a bar, like Titan Panel or ChocolateBar. They
--- share a list, LibDataBroker, where any addon can add a button. No bar installed means no list.
-local barButton
-
--- Left-click equips the set of the zone, or opens the menu if there is nothing to switch to.
-local function OnBarButtonClick(owner, button)
-    GameTooltip:Hide()
-    local expansion = Gathering.GetZoneExpansion()
-    if button ~= "RightButton" and Gathering.CanSwitchTo(expansion) then
-        Gathering.ChooseSet(expansion)
-    else
-        OpenMenu(owner)
-    end
-end
-
-local function FillBarButtonTooltip(tooltip)
-    local zoneExpansion = Gathering.GetZoneExpansion()
-    tooltip:AddLine("Auto Profession Gear")
-    for _, expansion in ipairs(Core.EXPANSIONS) do
-        local name = expansion.name .. (expansion == zoneExpansion and " (this zone)" or "")
-        local status = Gathering.IsSetWorn(expansion) and "|cFF20FF20Equipped|r"
-            or Gathering.HasSet(expansion) and "Saved"
-            or "|cFF808080No set|r"
-        tooltip:AddDoubleLine(name, status, nil, nil, nil, 1, 1, 1)
-    end
-    tooltip:AddLine("Left-click: equip the gathering set of this zone", 0.5, 0.5, 0.5)
-    tooltip:AddLine("Right-click: open the menu", 0.5, 0.5, 0.5)
-end
-
-EventUtil.ContinueOnPlayerLogin(function()
-    local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
-    barButton = LDB and LDB:NewDataObject("AutoProfGear", {
-        type = "data source",
-        label = "Gathering",
-        text = "...",
-        icon = "Interface\\Icons\\ui_profession_herbalism",
-        OnClick = OnBarButtonClick,
-        OnTooltipShow = FillBarButtonTooltip,
-    })
-end)
-
--- Shows the worn set, in red when the zone has another one saved.
-local function RefreshBarButton()
-    if not barButton then return end
-
-    local zoneExpansion = Gathering.GetZoneExpansion()
-    local text
-    for _, expansion in ipairs(Core.EXPANSIONS) do
-        if Gathering.IsSetWorn(expansion) and (not text or expansion == zoneExpansion) then
-            text = expansion.name
-        end
-    end
-    text = text or "No set"
-    barButton.text = Gathering.CanSwitchTo(zoneExpansion) and "|cFFFF2020" .. text .. "|r" or text
-end
-
-local barFrame = CreateFrame("Frame")
-barFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-barFrame:RegisterEvent("PROFESSION_EQUIPMENT_CHANGED")
-barFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-barFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-barFrame:SetScript("OnEvent", function(self, event)
-    -- The map is not always ready when a zone event fires.
-    local isZoneEvent = event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA"
-    C_Timer.After(isZoneEvent and 2 or 0, RefreshBarButton)
-end)
-
 --------------------------------------------------------------------------------
--- 3. The profession window
+-- 2. The profession window
 --------------------------------------------------------------------------------
 
 local openLine -- Line (see Core.lua) open in the window, or nil.
@@ -178,7 +106,6 @@ local function EditLoadout(edit, ...)
     if not openLine then return end
     edit(openLine, ...)
     UpdateWindow()
-    RefreshBarButton()
 end
 
 local function CreateSlot(slotKey, label, placeholder, xOffset)
@@ -291,7 +218,7 @@ windowFrame:SetScript("OnEvent", function(self, event)
 end)
 
 --------------------------------------------------------------------------------
--- 4. The settings panel (Options > AddOns > Auto Profession Gear)
+-- 3. The settings panel (Options > AddOns > Auto Profession Gear)
 --------------------------------------------------------------------------------
 
 local function GetModeOptions()

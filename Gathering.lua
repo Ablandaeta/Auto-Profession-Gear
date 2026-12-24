@@ -50,11 +50,6 @@ function Gathering.IsSetWorn(expansion)
     return Gathering.HasSet(expansion)
 end
 
--- Whether an expansion has a set that is not worn. Accepts nil, for zones without expansion.
-function Gathering.CanSwitchTo(expansion)
-    return expansion ~= nil and Gathering.HasSet(expansion) and not Gathering.IsSetWorn(expansion)
-end
-
 -- Returns the name of a set with the professions saved in it, like "Midnight (Herbalism, Mining)".
 function Gathering.GetSetName(expansion)
     local names = {}
@@ -80,7 +75,7 @@ end
 local overriddenExpansion
 
 -- Returns the expansion of the zone the player is in, or nil.
-function Gathering.GetZoneExpansion()
+local function GetZoneExpansion()
     local mapID = C_Map.GetBestMapForUnit("player")
     while mapID do
         for _, expansion in ipairs(Core.EXPANSIONS) do
@@ -94,18 +89,18 @@ end
 -- Equips the set of the zone, in automatic mode. While the profession window is open, the expansion
 -- chosen there decides.
 local function SyncToZone()
-    local expansion = Gathering.GetZoneExpansion()
+    local expansion = GetZoneExpansion()
     local isWindowOpen = ProfessionsFrame and ProfessionsFrame:IsShown()
     if Gathering.GetMode() ~= "auto" or isWindowOpen or not expansion then return end
     if expansion == overriddenExpansion then return end
 
     overriddenExpansion = nil
-    if Gathering.CanSwitchTo(expansion) then EquipSet(expansion, false) end
+    EquipSet(expansion, false)
 end
 
 -- Equips the set the player chose.
 function Gathering.ChooseSet(expansion)
-    local zoneExpansion = Gathering.GetZoneExpansion()
+    local zoneExpansion = GetZoneExpansion()
     overriddenExpansion = expansion ~= zoneExpansion and zoneExpansion or nil
     if InCombatLockdown() then
         Core.Print("You are in combat: the set will be equipped when it ends.")

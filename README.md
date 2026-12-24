@@ -49,7 +49,7 @@ A gathering set is made of the loadouts you saved for an expansion, one for each
 
 Open the menu with the **Options** button above the profession window or with `/apg`.
 
-There is also a button in the addon list of the minimap, and in your info bar if you use an addon that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...):
+If you use an addon with an info bar that shows LibDataBroker feeds (Titan Panel, ChocolateBar, Bazooka...), there is also a button in it:
 
 | Click | Result |
 | --- | --- |

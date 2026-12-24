@@ -10,9 +10,6 @@
 ## IconTexture: Interface\Icons\ui_profession_herbalism
 ## SavedVariables: AutoProfGear_Settings
 ## SavedVariablesPerCharacter: AutoProfGear_Loadouts
-## AddonCompartmentFunc: AutoProfGear_OnAddonCompartmentClick
-## AddonCompartmentFuncOnEnter: AutoProfGear_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: GameTooltip_Hide
 
 # Each file only uses the ones above it.
 Core.lua

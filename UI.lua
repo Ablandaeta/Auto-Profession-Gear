@@ -1,7 +1,7 @@
 -- UI.lua: everything the player sees and clicks. Uses Core.lua and Gathering.lua.
 --
 --     1. The menu
---     2. Where to open it: minimap addon button, /apg and info bars
+--     2. Opening it without the profession window: /apg and info bars
 --     3. The slots and buttons above the profession window
 --     4. The settings panel
 
@@ -47,11 +47,20 @@ local function OpenMenu(owner)
 end
 
 --------------------------------------------------------------------------------
--- 2. Where to open it
+-- 2. Opening it without the profession window
 --------------------------------------------------------------------------------
 
+SLASH_AUTOPROFGEAR1 = "/apg"
+SlashCmdList.AUTOPROFGEAR = function()
+    OpenMenu(UIParent)
+end
+
+-- Info bars are other addons that show buttons in a bar, like Titan Panel or ChocolateBar. They
+-- share a list, LibDataBroker, where any addon can add a button. No bar installed means no list.
+local barButton
+
 -- Left-click equips the set of the zone, or opens the menu if there is nothing to switch to.
-local function OnButtonClick(owner, button)
+local function OnBarButtonClick(owner, button)
     GameTooltip:Hide()
     local expansion = Gathering.GetZoneExpansion()
     if button ~= "RightButton" and Gathering.CanSwitchTo(expansion) then
@@ -61,7 +70,7 @@ local function OnButtonClick(owner, button)
     end
 end
 
-local function FillButtonTooltip(tooltip)
+local function FillBarButtonTooltip(tooltip)
     local zoneExpansion = Gathering.GetZoneExpansion()
     tooltip:AddLine("Auto Profession Gear")
     for _, expansion in ipairs(Core.EXPANSIONS) do
@@ -75,26 +84,6 @@ local function FillButtonTooltip(tooltip)
     tooltip:AddLine("Right-click: open the menu", 0.5, 0.5, 0.5)
 end
 
--- Addon button of the minimap. The .toc file has the names of these two functions.
-function AutoProfGear_OnAddonCompartmentClick(_, button)
-    OnButtonClick(UIParent, button)
-end
-
-function AutoProfGear_OnAddonCompartmentEnter(_, owner)
-    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
-    FillButtonTooltip(GameTooltip)
-    GameTooltip:Show()
-end
-
-SLASH_AUTOPROFGEAR1 = "/apg"
-SlashCmdList.AUTOPROFGEAR = function()
-    OpenMenu(UIParent)
-end
-
--- Info bars are other addons that show buttons in a bar, like Titan Panel or ChocolateBar. They
--- share a list, LibDataBroker, where any addon can add a button. No bar installed means no list.
-local barButton
-
 EventUtil.ContinueOnPlayerLogin(function()
     local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
     barButton = LDB and LDB:NewDataObject("AutoProfGear", {
@@ -102,8 +91,8 @@ EventUtil.ContinueOnPlayerLogin(function()
         label = "Gathering",
         text = "...",
         icon = "Interface\\Icons\\ui_profession_herbalism",
-        OnClick = OnButtonClick,
-        OnTooltipShow = FillButtonTooltip,
+        OnClick = OnBarButtonClick,
+        OnTooltipShow = FillBarButtonTooltip,
     })
 end)
 
